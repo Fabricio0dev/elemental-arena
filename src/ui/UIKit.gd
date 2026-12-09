@@ -239,10 +239,10 @@ static func style_primary(b: Button, accent: Color) -> void:
 
 ## Liga/desliga o pulso sutil de brilho (aguardando confirmação).
 static func set_pulse(b: Button, on: bool) -> void:
-	var old: Variant = b.get_meta(&"pulse_tween", null)
-	if old is Tween and (old as Tween).is_valid():
-		(old as Tween).kill()
 	if b.has_meta(&"pulse_tween"):
+		var old: Variant = b.get_meta(&"pulse_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
 		b.remove_meta(&"pulse_tween")
 	b.self_modulate = Color.WHITE
 	if not on:
