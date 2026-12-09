@@ -2,7 +2,7 @@ class_name BattleHUD
 extends CanvasLayer
 ## HUD da luta: barras de vida (rastro atrasado, vermelho pulsante <= 50), barras de energia
 ## (marcador 50, aura em 100), retratos, rounds vencidos, cronômetro, contador de combo,
-## indicador "ESPECIAL PRONTO!", botão de pausa, anúncios (3-2-1-LUTE!, K.O.) e intro "VS".
+## indicador "ESPECIAL PRONTO!", botão de pausa, anúncios (3-2-1-GO!, K.O.) e intro "VS".
 
 signal pause_pressed
 
@@ -40,11 +40,12 @@ func setup(p_world: CombatWorld, p_local: int) -> void:
 	world = p_world
 	local_player = p_local
 	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_safe = SafeArea.new()
-	_safe.base_margin = 10
+	_safe.margin_horizontal = 10
+	_safe.margin_vertical = 10
 	_root.add_child(_safe)
 	var top := Control.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -130,7 +131,7 @@ func setup(p_world: CombatWorld, p_local: int) -> void:
 	_announcer = UIKit.label("", 110, UIKit.GOLD)
 	_announcer.add_theme_constant_override("outline_size", 16)
 	_announcer.add_theme_color_override("font_outline_color", Color(0.3, 0.04, 0.0, 1.0))
-	_announcer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_announcer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_announcer.modulate.a = 0.0
 	_root.add_child(_announcer)
 
@@ -231,7 +232,7 @@ func set_pause_visible(v: bool) -> void:
 	_pause_btn.visible = v
 
 
-## Anúncio central animado (ROUND 1, 3, 2, 1, LUTE!, K.O., TEMPO!, VITÓRIA).
+## Anúncio central animado (ROUND 1, 3, 2, 1, GO!, K.O., TEMPO!, VITÓRIA).
 func announce(text: String, color: Color = UIKit.GOLD, hold: float = 0.6, size_px: int = 110) -> void:
 	_announcer.text = text
 	_announcer.add_theme_color_override("font_color", color)
@@ -291,13 +292,13 @@ func show_versus(p1: FighterData, p2: FighterData, duration: float = 2.4) -> voi
 	if _versus != null:
 		_versus.queue_free()
 	_versus = Control.new()
-	_versus.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_versus.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_versus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_versus)
 	var vsize := _root.get_viewport_rect().size
 	var veil := ColorRect.new()
 	veil.color = Color(0, 0, 0, 0.55)
-	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_versus.add_child(veil)
 	var arts: Array[TextureRect] = []

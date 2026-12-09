@@ -1,38 +1,55 @@
 extends ScreenBase
-## Seleção de lutador. VS CPU: a CPU usa o outro elemento. LAN: cada jogador escolhe o seu,
-## as escolhas são sincronizadas ("pick") e o host avança quando os dois confirmam.
+## Seleção de lutador (layout responsivo em 3 zonas).
+## VS CPU: o jogador escolhe, toca em CONFIRMAR LUTADOR e a CPU usa o outro elemento.
+## LAN: cada jogador escolhe e confirma o seu; as escolhas são sincronizadas ("pick") e o host
+## avança os dois aparelhos para a votação de cenário quando ambos confirmam.
+
+const CARD_WIDTH := 450.0
+const ART_HEIGHT := 180.0
+const CARD_GAP := 56
+
+## Botão primário da barra de ação (público para os testes de layout/fluxo).
+var confirm_button: Button
+var change_button: Button
 
 var _fighters: Array[FighterData] = []
 var _cards: Array[PanelContainer] = []
 var _tags: Array[Label] = []
+var _previews: Array[AnimatedSprite2D] = []
 var _selected: int = 0
+var _confirmed: bool = false
 var _ready_local: bool = false
 var _remote_pick: StringName = &""
 var _remote_ready: bool = false
-var _status: Label
-var _confirm: Button
-var _t: float = 0.0
-var _previews: Array[AnimatedSprite2D] = []
 
 
 func _ready() -> void:
 	setup_screen("res://assets/sprites/ui/menu_bg.png", 0.5)
 	AudioManager.play_music(&"menu_theme")
-	add_back_button(_go_back)
 	_fighters = ContentRegistry.fighters()
 
-	var col := UIKit.vbox(14)
-	safe.add_child(col)
-	col.add_child(UIKit.title("ESCOLHA SEU LUTADOR", 48))
-	var row := UIKit.hbox(40)
-	col.add_child(row)
+	var subtitle := ""
+	if GameManager.is_lan():
+		var rn := NetworkManager.remote_name if NetworkManager.remote_name != "" else "Adversário"
+		subtitle = "WI-FI LOCAL\nvs %s" % rn
+	else:
+		subtitle = "VS CPU\n%s" % GameManager.difficulty_name().to_upper()
+	build_layout("ESCOLHA SEU LUTADOR", subtitle, _go_back)
+
+	var row := UIKit.hbox(CARD_GAP, BoxContainer.ALIGNMENT_CENTER)
 	for i in _fighters.size():
 		row.add_child(_make_card(i))
-	_status = UIKit.label("", 24, UIKit.TEXT_DIM)
-	col.add_child(_status)
-	_confirm = UIKit.button("CONFIRMAR", Vector2(380, 80), UIKit.FIRE)
-	_confirm.pressed.connect(_on_confirm)
-	col.add_child(_confirm)
+	add_content(row)
+
+	confirm_button = UIKit.primary_button("CONFIRMAR LUTADOR")
+	confirm_button.pressed.connect(_on_confirm)
+	set_primary_action(confirm_button)
+	change_button = UIKit.button("ALTERAR", Vector2(170, 56))
+	change_button.add_theme_font_size_override("font_size", 22)
+	change_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	change_button.pressed.connect(_on_change)
+	change_button.visible = false
+	action_extra.add_child(change_button)
 
 	if GameManager.is_lan():
 		watch_lan_session()
@@ -47,54 +64,100 @@ func _ready() -> void:
 	_refresh()
 
 
-func _make_card(i: int) -> Control:
+# ---------------------------------------------------------------------------------------------
+# Cards
+# ---------------------------------------------------------------------------------------------
+func _make_card(i: int) -> PanelContainer:
 	var f := _fighters[i]
-	var holder := UIKit.vbox(6)
-	var tag := UIKit.label("", 22, UIKit.GOLD)
-	tag.custom_minimum_size = Vector2(0, 30)
-	holder.add_child(tag)
-	_tags.append(tag)
-
-	var card := UIKit.panel(Vector2(470, 440))
+	var card := UIKit.panel(Vector2(CARD_WIDTH, 0))
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.gui_input.connect(func(ev: InputEvent) -> void:
-		var tap := (ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed) \
-				or (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed)
-		if tap and not _ready_local:
-			_select(i))
-	holder.add_child(card)
+	card.gui_input.connect(_on_card_input.bind(i))
 	_cards.append(card)
 
-	var v := UIKit.vbox(4)
+	var v := UIKit.vbox(4, BoxContainer.ALIGNMENT_BEGIN)
 	card.add_child(v)
+
+	# cabeçalho do card: quem está com este lutador (VOCÊ / CPU / adversário)
+	var tag := UIKit.label("", 22, UIKit.GOLD)
+	tag.custom_minimum_size = Vector2(0, 30)
+	v.add_child(tag)
+	_tags.append(tag)
+
+	# ilustração + sprite animado com altura controlada
 	var art_box := Control.new()
-	art_box.custom_minimum_size = Vector2(420, 250)
+	art_box.custom_minimum_size = Vector2(CARD_WIDTH - 44.0, ART_HEIGHT)
+	art_box.clip_contents = true
 	art_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(art_box)
-	var art := UIKit.texture_rect(f.full_art.resource_path if f.full_art != null else "res://icon.png", Vector2(250, 250))
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
-	art.modulate = Color(1, 1, 1, 0.35)
+	var art := UIKit.texture_rect(f.full_art.resource_path if f.full_art != null else "res://icon.png", Vector2.ZERO)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.modulate = Color(1, 1, 1, 0.32)
 	art_box.add_child(art)
 	var preview := AnimatedSprite2D.new()
 	preview.sprite_frames = f.sprite_frames
-	preview.animation = &"idle"
-	preview.position = Vector2(210, 250) + (Vector2(128, 128) - f.sprite_origin) * 1.0
+	preview.centered = false
+	var frame_size := Vector2(224.0, 256.0)
+	if f.sprite_frames != null and f.sprite_frames.has_animation(&"idle"):
+		var tex := f.sprite_frames.get_frame_texture(&"idle", 0)
+		if tex != null:
+			frame_size = tex.get_size()
 	preview.flip_h = i == 1
-	preview.play(&"idle")
+	preview.offset = Vector2(-(frame_size.x - f.sprite_origin.x) if preview.flip_h else -f.sprite_origin.x,
+			-f.sprite_origin.y)
+	preview.scale = Vector2.ONE * minf(1.0, (ART_HEIGHT - 8.0) / maxf(f.sprite_origin.y, 1.0))
 	art_box.add_child(preview)
+	preview.play(&"idle")
 	_previews.append(preview)
+	art_box.resized.connect(func() -> void:
+		preview.position = Vector2(art_box.size.x * 0.5, art_box.size.y - 4.0))
 
-	var name_l := UIKit.label(f.display_name.to_upper(), 40, f.element_color.lightened(0.2))
-	v.add_child(name_l)
-	v.add_child(UIKit.label("Elemento: %s" % f.element_name, 22, UIKit.TEXT_DIM))
-	var powers := UIKit.label(" | ".join(f.power_list), 18, UIKit.TEXT)
-	powers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	powers.custom_minimum_size = Vector2(430, 48)
-	v.add_child(powers)
-	return holder
+	# nome + elemento
+	v.add_child(UIKit.label(f.display_name.to_upper(), 34, f.element_color.lightened(0.25)))
+	v.add_child(UIKit.label("Elemento: %s" % f.element_name, 20, f.element_color_secondary))
+
+	# golpes em tabela compacta: botão | golpe | dano | energia
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 0)
+	for h in ["BOTÃO", "GOLPE", "DANO", "ENERGIA"]:
+		grid.add_child(_cell(String(h), 13, UIKit.TEXT_DIM, HORIZONTAL_ALIGNMENT_LEFT if h == "GOLPE" else HORIZONTAL_ALIGNMENT_CENTER))
+	var moves := [["D", f.punch], ["A", f.kick], ["B", f.weak_magic], ["C", f.strong_magic], ["C+B", f.special]]
+	for m in moves:
+		var atk := m[1] as AttackData
+		if atk == null:
+			continue
+		grid.add_child(_cell(String(m[0]), 16, UIKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+		grid.add_child(_cell(atk.display_name, 16, UIKit.TEXT, HORIZONTAL_ALIGNMENT_LEFT))
+		grid.add_child(_cell(str(atk.damage), 16, UIKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+		grid.add_child(_cell(str(int(atk.energy_cost)) if atk.energy_cost > 0.0 else "-", 16, UIKit.TEXT_DIM,
+				HORIZONTAL_ALIGNMENT_CENTER))
+	var grid_center := CenterContainer.new()
+	grid_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grid_center.add_child(grid)
+	v.add_child(grid_center)
+	v.add_child(UIKit.label("Especial: vida 50 ou menos e energia 100", 14, UIKit.TEXT_DIM))
+	return card
 
 
-func _select(i: int) -> void:
+func _cell(text: String, size_px: int, color: Color, align: HorizontalAlignment) -> Label:
+	var l := UIKit.label(text, size_px, color, align)
+	l.add_theme_constant_override("outline_size", 3)
+	return l
+
+
+func _on_card_input(ev: InputEvent, i: int) -> void:
+	var tap := (ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed) \
+			or (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed)
+	if tap:
+		select_fighter(i)
+
+
+## Seleciona o lutador `i` (toque no card). Ignorado depois de confirmar.
+func select_fighter(i: int) -> void:
+	if _confirmed or _ready_local or i < 0 or i >= _fighters.size():
+		return
 	if i == _selected:
 		return
 	_selected = i
@@ -104,60 +167,102 @@ func _select(i: int) -> void:
 	_refresh()
 
 
+func selected_fighter() -> StringName:
+	return _fighters[_selected].id
+
+
 func _refresh() -> void:
 	for i in _cards.size():
 		var f := _fighters[i]
 		var sel := i == _selected
-		var sb := UIKit.box(Color(0.1, 0.05, 0.14, 0.94) if not sel else Color(f.element_color.r * 0.25,
-				f.element_color.g * 0.15, f.element_color.b * 0.25, 0.96),
-				f.element_color if sel else Color(0.4, 0.35, 0.45), 5 if sel else 2, 22, 16 if sel else 8)
+		var sb: StyleBoxFlat
+		if sel:
+			sb = UIKit.box(Color(f.element_color.r * 0.26, f.element_color.g * 0.16, f.element_color.b * 0.26, 0.97),
+					f.element_color, 5, 22, 18)
+			sb.shadow_color = Color(f.element_color_secondary.r, f.element_color_secondary.g,
+					f.element_color_secondary.b, 0.55)
+		else:
+			sb = UIKit.box(Color(0.09, 0.05, 0.13, 0.92), Color(0.4, 0.35, 0.45), 2, 22, 8)
 		_cards[i].add_theme_stylebox_override("panel", sb)
 		var tag := ""
 		if sel:
-			tag = "VOCÊ" + (" (PRONTO)" if _ready_local else "")
+			tag = "VOCÊ (P%d)" % (GameManager.local_player + 1)
+			if _ready_local or _confirmed:
+				tag += " - PRONTO"
 		if GameManager.is_lan() and _remote_pick == f.id:
 			var rn := NetworkManager.remote_name if NetworkManager.remote_name != "" else "ADVERSÁRIO"
-			var rt := rn.to_upper() + (" (PRONTO)" if _remote_ready else "")
+			var rt := rn.to_upper() + (" - PRONTO" if _remote_ready else "")
 			tag = rt if tag == "" else tag + "  +  " + rt
 		elif not GameManager.is_lan() and not sel:
-			tag = "CPU (%s)" % GameManager.difficulty_name().to_upper()
+			tag = "CPU (%s) - P2" % GameManager.difficulty_name().to_upper()
 		_tags[i].text = tag
+
+	UIKit.style_primary(confirm_button, _fighters[_selected].element_color)
 	if GameManager.is_lan():
-		if _ready_local and not _remote_ready:
-			_status.text = "Aguardando %s confirmar..." % NetworkManager.remote_name
-		elif _remote_pick == &"":
-			_status.text = "%s está escolhendo..." % NetworkManager.remote_name
+		var rn := NetworkManager.remote_name if NetworkManager.remote_name != "" else "Adversário"
+		if _ready_local:
+			confirm_button.text = "AGUARDANDO ADVERSÁRIO..." if not _remote_ready else "SINCRONIZANDO..."
+			confirm_button.disabled = true
+			action_status.text = "%s confirmado." % _fighters[_selected].display_name
 		else:
-			_status.text = "Toque em um lutador e confirme."
-		_confirm.text = "CANCELAR" if _ready_local else "CONFIRMAR"
+			confirm_button.text = "CONFIRMAR LUTADOR"
+			confirm_button.disabled = false
+			if _remote_ready:
+				action_status.text = "%s já confirmou!" % rn
+			elif _remote_pick == &"":
+				action_status.text = "%s está escolhendo..." % rn
+			else:
+				action_status.text = "Toque em um lutador e confirme."
+		change_button.visible = _ready_local and not _remote_ready
 	else:
-		_status.text = "Modo VS CPU - dificuldade %s" % GameManager.difficulty_name()
+		confirm_button.text = "CONFIRMAR LUTADOR"
+		confirm_button.disabled = _confirmed
+		action_status.text = "Modo VS CPU - dificuldade %s" % GameManager.difficulty_name()
+		change_button.visible = false
+	UIKit.set_pulse(confirm_button, not confirm_button.disabled)
 
 
 func _process(delta: float) -> void:
-	_t += delta
 	for i in _cards.size():
 		var c := _cards[i]
 		c.pivot_offset = c.size * 0.5
-		var target := 1.04 + 0.01 * sin(_t * 4.0) if i == _selected else 0.96
-		c.scale = c.scale.lerp(Vector2.ONE * target, 1.0 - exp(-10.0 * delta))
+		var target := 1.03 if i == _selected else 0.97
+		c.scale = c.scale.lerp(Vector2.ONE * target, 1.0 - exp(-12.0 * delta))
 	for p in _previews:
 		if p.animation == &"victory" and not p.is_playing():
 			p.play(&"idle")
 
 
+# ---------------------------------------------------------------------------------------------
+# Confirmação
+# ---------------------------------------------------------------------------------------------
 func _on_confirm() -> void:
+	if _confirmed or _ready_local:
+		return
+	AudioManager.play_sfx(&"ui_confirm", -2.0)
+	UIKit.vibrate(25)
 	if not GameManager.is_lan():
-		AudioManager.play_sfx(&"ui_confirm", -2.0)
+		_confirmed = true
 		GameManager.p1_fighter = _fighters[_selected].id
 		GameManager.p2_fighter = ContentRegistry.default_opponent(GameManager.p1_fighter)
+		_refresh()
+		action_status.text = "%s confirmado! CPU: %s" % [_fighters[_selected].display_name,
+				ContentRegistry.get_fighter(GameManager.p2_fighter).display_name]
 		GameManager.change_scene(GameManager.SCENE_STAGE_VOTE)
 		return
-	_ready_local = not _ready_local
-	AudioManager.play_sfx(&"ui_confirm" if _ready_local else &"ui_back", -2.0)
+	_ready_local = true
 	_send_pick()
 	_refresh()
 	_try_advance()
+
+
+func _on_change() -> void:
+	if not _ready_local or _remote_ready:
+		return
+	_ready_local = false
+	AudioManager.play_sfx(&"ui_back", -2.0)
+	_send_pick()
+	_refresh()
 
 
 func _send_pick() -> void:
@@ -193,6 +298,11 @@ func _try_advance() -> void:
 
 
 func _leave_to_vote() -> void:
+	if _confirmed:
+		return
+	_confirmed = true
+	confirm_button.disabled = true
+	UIKit.set_pulse(confirm_button, false)
 	NetworkManager.lobby_state.erase("pick")
 	NetworkManager.lobby_state.erase("to_stage_vote")
 	GameManager.change_scene(GameManager.SCENE_STAGE_VOTE)

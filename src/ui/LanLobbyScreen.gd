@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_back_button(_leave)
 
 	var col := UIKit.vbox(16)
-	safe.add_child(col)
+	add_content(col)
 	col.add_child(UIKit.title("WI-FI LOCAL", 50))
 
 	var row := UIKit.hbox(28)

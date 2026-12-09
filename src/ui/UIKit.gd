@@ -183,6 +183,76 @@ static func add_press_feedback(b: BaseButton) -> void:
 		tw.tween_property(b, "scale", Vector2.ONE, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 
 
+## Botão primário de confirmação (barra de ação): grande para toque (>= 320x62), borda dourada,
+## brilho, escala 0,94 ao tocar com retorno elástico, flash e som. Use set_pulse() para o pulso.
+static func primary_button(text: String, accent: Color = FIRE) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(320, 62)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.add_theme_font_override("font", bold_font())
+	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_color_override("font_color", TEXT)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", GOLD)
+	b.add_theme_color_override("font_disabled_color", Color(0.85, 0.82, 0.88, 0.9))
+	style_primary(b, accent)
+	b.button_down.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2.ONE * 0.94, 0.05)
+		AudioManager.play_sfx(&"ui_click", -4.0, 0.03))
+	b.button_up.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
+	b.pressed.connect(func() -> void:
+		b.modulate = Color(1.7, 1.55, 1.3)
+		var tw := b.create_tween()
+		tw.tween_property(b, "modulate", Color.WHITE, 0.25))
+	return b
+
+
+## Aplica o estilo do botão primário com a cor elemental `accent` (borda dourada + brilho).
+static func style_primary(b: Button, accent: Color) -> void:
+	var normal := box(Color(accent.r * 0.42, accent.g * 0.26, accent.b * 0.3, 0.97), GOLD, 3, 18, 10)
+	normal.shadow_color = Color(accent.r, accent.g * 0.8, accent.b * 0.6, 0.45)
+	normal.content_margin_left = 30
+	normal.content_margin_right = 30
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(accent.r * 0.55, accent.g * 0.36, accent.b * 0.4, 1.0)
+	hover.border_color = GOLD.lightened(0.35)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(accent.r * 0.7, accent.g * 0.45, accent.b * 0.45, 1.0)
+	pressed.border_color = Color.WHITE
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.16, 0.13, 0.2, 0.95)
+	disabled.border_color = Color(0.55, 0.5, 0.6)
+	disabled.shadow_size = 0
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("disabled", disabled)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+## Liga/desliga o pulso sutil de brilho (aguardando confirmação).
+static func set_pulse(b: Button, on: bool) -> void:
+	var old: Variant = b.get_meta(&"pulse_tween", null)
+	if old is Tween and (old as Tween).is_valid():
+		(old as Tween).kill()
+	if b.has_meta(&"pulse_tween"):
+		b.remove_meta(&"pulse_tween")
+	b.self_modulate = Color.WHITE
+	if not on:
+		return
+	var tw := b.create_tween().set_loops()
+	tw.tween_property(b, "self_modulate", Color(1.22, 1.14, 1.0), 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(b, "self_modulate", Color.WHITE, 0.6).set_trans(Tween.TRANS_SINE)
+	b.set_meta(&"pulse_tween", tw)
+
+
 static func panel(min_size: Vector2 = Vector2.ZERO) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = min_size
@@ -221,12 +291,12 @@ static func texture_rect(path: String, min_size: Vector2 = Vector2.ZERO,
 ## Fundo de tela cheia (imagem + véu escuro opcional).
 static func fullscreen_background(parent: Control, path: String, veil: float = 0.25) -> void:
 	var bg := texture_rect(path, Vector2.ZERO, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(bg)
 	if veil > 0.0:
 		var v := ColorRect.new()
 		v.color = Color(0.02, 0.0, 0.04, veil)
-		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parent.add_child(v)
 

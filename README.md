@@ -39,7 +39,13 @@ CPU em três dificuldades ou contra um amigo pelo Wi-Fi local, sem internet.
   (quantidade conforme a qualidade gráfica), relâmpagos, luzes de fogo (qualidade Alta) e paredes
   invisíveis. Tudo configurado por `StageData` (`.tres`).
 - **Telas**: Menu, Modo, Lobby LAN, Seleção de Lutador, Votação de Arena, Batalha (intro VS e
-  3-2-1-LUTE!), Pausa, Resultado e Configurações.
+  3-2-1-GO!), Pausa, Resultado e Configurações.
+- **Interface responsiva** para 16:9, 19,5:9 e 20:9, respeitando a área segura (entalhe e barra
+  de gestos). As telas de seleção têm 3 zonas:
+  - Cabeçalho com **< VOLTAR**, título e modo.
+  - Conteúdo central, que fica sempre centralizado e encolhe se não couber.
+  - Barra de ação fixa com os botões **CONFIRMAR LUTADOR** e **CONFIRMAR CENÁRIO**, que nunca
+    saem da tela.
 - **Configurações** salvas em `user://settings.cfg`: volumes, qualidade (Baixa, Média ou Alta),
   FPS (30 ou 60), tamanho e opacidade dos controles, vibração e nome do jogador.
 - **Desempenho**:
@@ -123,8 +129,11 @@ humano. Ela gera as mesmas entradas (direcional e botões) que os controles touc
    - App em segundo plano (`NOTIFICATION_APPLICATION_PAUSED`): o host pausa e espera o outro
      jogador voltar.
    - Revanche: só começa quando os dois jogadores pedem.
-   - Votação de arena: a maioria vence. Em caso de empate, o host sorteia com uma semente
-     determinística e todos os aparelhos chegam ao mesmo resultado.
+   - Seleção de lutador: cada jogador toca em **CONFIRMAR LUTADOR**. O botão mostra
+     "AGUARDANDO ADVERSÁRIO..." até o outro confirmar; **ALTERAR** desfaz a confirmação.
+   - Votação de arena: cada jogador toca em **CONFIRMAR CENÁRIO**, e a luta só começa depois dos
+     dois votos. A maioria vence. Em caso de empate, o host sorteia com uma semente determinística
+     e todos os aparelhos chegam ao mesmo resultado.
 
 ## Estrutura do projeto
 ```
@@ -194,7 +203,7 @@ godot --headless --path . --script res://src/tests/test_suite.gd
 # ou, com verificação de erros de script no log:
 bash tools/run_tests.sh
 ```
-A suíte cobre 9 categorias:
+A suíte cobre 10 categorias:
 1. Carregamento de recursos e cenas (todas as telas rodam alguns quadros).
 2. Tabela de dano, conferida nos dados e em simulação.
 3. Energia: valores iniciais, regeneração, ganhos e limite.
@@ -205,6 +214,12 @@ A suíte cobre 9 categorias:
    esquiva de projéteis.
 8. Serialização de pacotes LAN, snapshot host→cliente e desempate determinístico da votação.
 9. Persistência e validação das configurações.
+10. Interface responsiva e fluxo de navegação:
+    - Em 1280x720 (16:9), 1600x720 (20:9) e 2400x1080 (20:9), os botões CONFIRMAR LUTADOR e
+      CONFIRMAR CENÁRIO e todos os botões das demais telas ficam inteiros dentro da tela, e os
+      cards ficam centralizados.
+    - Com cliques reais, percorre seleção → confirmação → cenário → 3, 2, 1, GO! → luta, nos modos
+      VS CPU e LAN (host e cliente, incluindo empate na votação).
 
 O processo sai com código 0 quando todos os testes passam, e com 1 quando algum falha.
 

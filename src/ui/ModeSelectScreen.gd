@@ -15,7 +15,7 @@ func _ready() -> void:
 	add_back_button(func() -> void: GameManager.change_scene(GameManager.SCENE_MAIN_MENU))
 
 	var col := UIKit.vbox(20)
-	safe.add_child(col)
+	add_content(col)
 	col.add_child(UIKit.title("ESCOLHA O MODO", 52))
 
 	var row := UIKit.hbox(36)

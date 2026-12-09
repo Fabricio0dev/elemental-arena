@@ -25,7 +25,7 @@ func _ready() -> void:
 	AudioManager.play_sfx(&"victory" if won else &"defeat", 0.0, 0.0)
 
 	var row := UIKit.hbox(30)
-	safe.add_child(row)
+	add_content(row)
 
 	# arte do vencedor
 	var left := UIKit.vbox(6)

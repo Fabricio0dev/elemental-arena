@@ -1,6 +1,9 @@
 extends Node2D
+
+## Emitido a cada anúncio central (ROUND, 3, 2, 1, GO!, K.O. ...).
+signal announced(text: String)
 ## Cena de batalha: monta arena, mundo de combate, câmera, HUD, controles e pausa; conduz as
-## fases (intro VS, 3-2-1-LUTE!, luta, fim de round, fim de partida) em melhor de 3 rounds de 99 s.
+## fases (intro VS, 3-2-1-GO!, luta, fim de round, fim de partida) em melhor de 3 rounds de 99 s.
 ## LAN: o host simula e envia snapshots (60 Hz, não confiável) + eventos (confiáveis);
 ## o cliente envia apenas entradas e interpola o estado recebido.
 
@@ -237,7 +240,7 @@ func _update_phase(dt: float) -> void:
 				if step < 3:
 					_announce(str(3 - step), Color.WHITE, 0.35, 140, StringName("count_%d" % (3 - step)))
 				else:
-					_announce("LUTE!", UIKit.FIRE, 0.5, 130, &"go")
+					_announce("GO!", UIKit.FIRE, 0.5, 130, &"go")
 					world.set_controls(true)
 					_set_phase(Phase.FIGHT)
 		Phase.FIGHT:
@@ -336,6 +339,7 @@ func _go_result() -> void:
 
 func _announce(text: String, color: Color, hold: float, size_px: int, sfx: StringName) -> void:
 	hud.announce(text, color, hold, size_px)
+	announced.emit(text)
 	if sfx != &"":
 		AudioManager.play_sfx(sfx, 0.0, 0.0)
 	_relay("announce", [text, color.to_html(), hold, size_px, String(sfx)])
@@ -537,6 +541,7 @@ func _on_game_event(kind: String, d: Array) -> void:
 		"announce":
 			if d.size() >= 5:
 				hud.announce(String(d[0]), Color.html(String(d[1])), float(d[2]), int(d[3]))
+				announced.emit(String(d[0]))
 				if String(d[4]) != "":
 					AudioManager.play_sfx(StringName(String(d[4])), 0.0, 0.0)
 		"versus":

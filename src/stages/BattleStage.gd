@@ -38,7 +38,7 @@ func _build_background() -> void:
 	add_child(_bg_layer)
 	var bg := ColorRect.new()
 	bg.color = data.background_color
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg_layer.add_child(bg)
 

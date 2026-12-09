@@ -38,8 +38,7 @@ func _ready() -> void:
 	move_child(_embers, 2)
 
 	var col := UIKit.vbox(18)
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	safe.add_child(col)
+	add_content(col)
 
 	_logo = UIKit.texture_rect("res://assets/sprites/ui/logo.png", Vector2(760, 300))
 	col.add_child(_logo)

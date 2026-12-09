@@ -37,6 +37,7 @@ func run_all(p_tree: SceneTree) -> int:
 		["7. IA nas três dificuldades", test_ai],
 		["8. Pacotes LAN, snapshots e desempate da votação", test_lan_and_vote],
 		["9. Persistência de configurações", test_settings],
+		["10. Interface responsiva (16:9 / 20:9) e fluxo de navegação", test_ui_flow],
 	]
 	for c in categories:
 		_category = String(c[0])
@@ -678,3 +679,327 @@ func test_settings() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	SettingsManager.load_settings(original)
 	SettingsManager.apply_all()
+
+
+# =============================================================================================
+# 10. Interface responsiva e fluxo de navegação
+# =============================================================================================
+## [rótulo, resolução física]. A resolução lógica segue canvas_items + expand com base 1280x720.
+const RESOLUTIONS := [
+	["1280x720 (16:9)", Vector2i(1280, 720)],
+	["1600x720 (20:9)", Vector2i(1600, 720)],
+	["2400x1080 (20:9)", Vector2i(2400, 1080)],
+]
+
+
+static func logical_size(physical: Vector2i) -> Vector2:
+	var s := minf(float(physical.x) / 1280.0, float(physical.y) / 720.0)
+	return (Vector2(physical) / s).round()
+
+
+## Viewport isolado que reproduz a tela do aparelho (física -> lógica como no projeto).
+func make_device_viewport(physical: Vector2i) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.disable_3d = true
+	vp.size = physical
+	var logical := Vector2i(logical_size(physical))
+	if logical != physical:
+		vp.size_2d_override = logical
+		vp.size_2d_override_stretch = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	tree.root.add_child(vp)
+	return vp
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await tree.process_frame
+
+
+func rect_inside(r: Rect2, area: Vector2) -> bool:
+	return r.position.x >= -0.5 and r.position.y >= -0.5 and r.end.x <= area.x + 0.5 and r.end.y <= area.y + 0.5
+
+
+func fmt_rect(r: Rect2) -> String:
+	return "(%d,%d %dx%d)" % [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]
+
+
+## Verifica o botão primário: existe, visível, habilitado, >= 200x48 e 100% dentro da viewport.
+func check_primary_button(b: Button, area: Vector2, label: String, expect_enabled: bool = true) -> void:
+	if b == null:
+		check(false, "%s: botão existe" % label)
+		return
+	var r := b.get_global_rect()
+	var ok_state := b.is_visible_in_tree() and (b.disabled != expect_enabled)
+	check(ok_state and b.size.x >= 200.0 and b.size.y >= 48.0 and rect_inside(r, area),
+			"%s: '%s' visível%s, %dx%d, dentro da tela %s em %dx%d" % [label, b.text,
+			" e habilitado" if expect_enabled else "", int(b.size.x), int(b.size.y), fmt_rect(r), int(area.x), int(area.y)])
+
+
+## Todos os botões visíveis (fora de listas roláveis) precisam estar inteiros na tela.
+func check_all_buttons_inside(root_node: Node, area: Vector2, label: String) -> void:
+	var buttons: Array[Button] = []
+	_collect_buttons(root_node, buttons)
+	var outside := PackedStringArray()
+	for b in buttons:
+		if not rect_inside(b.get_global_rect(), area):
+			outside.append("%s %s" % [b.text, fmt_rect(b.get_global_rect())])
+	check(not buttons.is_empty() and outside.is_empty(), "%s: %d botões dentro da tela %s" % [label, buttons.size(),
+			"" if outside.is_empty() else str(outside)])
+
+
+func _collect_buttons(n: Node, out: Array[Button]) -> void:
+	if n is ScrollContainer:
+		return
+	if n is Button and (n as Button).is_visible_in_tree():
+		out.append(n as Button)
+	for c in n.get_children():
+		_collect_buttons(c, out)
+
+
+func instance_screen(path: String, vp: SubViewport) -> Control:
+	var screen := (load(path) as PackedScene).instantiate() as Control
+	vp.add_child(screen)
+	await frames(6)
+	return screen
+
+
+## Clique real (pressionar + soltar) no centro do controle, passando pelo sistema de GUI.
+func click(c: Control) -> void:
+	var vp := c.get_viewport()
+	var center := c.get_global_rect().get_center()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = center
+	ev.global_position = center
+	vp.push_input(ev, true)
+	await tree.process_frame
+	var up := ev.duplicate() as InputEventMouseButton
+	up.pressed = false
+	vp.push_input(up, true)
+	await frames(2)
+
+
+## Aguarda a cena `path` virar a cena atual e a transição (fade) terminar.
+func wait_scene(path: String, timeout: float = 8.0) -> Node:
+	var deadline := Time.get_ticks_msec() + int(timeout * 1000.0)
+	while Time.get_ticks_msec() < deadline:
+		var cur := tree.current_scene
+		if cur != null and cur.scene_file_path == path and not GameManager.transitioning and cur.is_node_ready():
+			await frames(3)
+			return tree.current_scene
+		await tree.process_frame
+	return null
+
+
+func test_ui_flow() -> void:
+	GameManager.setup_vs_ai(GameManager.Difficulty.EASY)
+	GameManager.p1_fighter = &"fabricio"
+	GameManager.p2_fighter = &"fabio"
+	GameManager.stage_id = &"destroyed_forest"
+	NetworkManager.is_host = false
+	NetworkManager.remote_name = ""
+
+	# ---- geometria nas três resoluções -------------------------------------------------------
+	for res in RESOLUTIONS:
+		var rlabel := String(res[0])
+		var vp := make_device_viewport(res[1] as Vector2i)
+		var area := vp.get_visible_rect().size
+
+		var gcs = await instance_screen(GameManager.SCENE_CHARACTER_SELECT, vp)
+		check_primary_button(gcs.confirm_button as Button, area, "Lutador %s" % rlabel)
+		var row := (gcs.content as Control).get_child(0) as Control
+		var row_r := row.get_global_rect()
+		var row_vis := Rect2(row_r.position, row.size * row.scale)
+		check(rect_inside(row_vis, area) and absf(row_vis.get_center().x - area.x * 0.5) <= 4.0,
+				"Lutador %s: cards centralizados (centro x %d de %d) e inteiros na tela %s" % [rlabel,
+				int(row_vis.get_center().x), int(area.x * 0.5), fmt_rect(row_vis)])
+		var bar_r := (gcs.action_bar as Control).get_global_rect()
+		check(row_vis.end.y <= bar_r.position.y + 1.0 and rect_inside(bar_r, area),
+				"Lutador %s: cards não invadem a barra de ação (cards até y=%d, barra em y=%d)" % [rlabel,
+				int(row_vis.end.y), int(bar_r.position.y)])
+		check(rect_inside((gcs.back_button as Control).get_global_rect(), area), "Lutador %s: < VOLTAR visível" % rlabel)
+		gcs.queue_free()
+		await frames(2)
+
+		var gsv = await instance_screen(GameManager.SCENE_STAGE_VOTE, vp)
+		check_primary_button(gsv.confirm_button as Button, area, "Cenário %s" % rlabel)
+		var srow := (gsv.content as Control).get_child(0) as Control
+		var srow_vis := Rect2(srow.get_global_rect().position, srow.size * srow.scale)
+		check(rect_inside(srow_vis, area) and absf(srow_vis.get_center().x - area.x * 0.5) <= 4.0,
+				"Cenário %s: prévia centralizada e inteira na tela %s" % [rlabel, fmt_rect(srow_vis)])
+		gsv.queue_free()
+		await frames(2)
+
+		for path in [GameManager.SCENE_MAIN_MENU, GameManager.SCENE_MODE_SELECT, GameManager.SCENE_LAN_LOBBY,
+				GameManager.SCENE_RESULT]:
+			var scr = await instance_screen(String(path), vp)
+			check_all_buttons_inside(scr as Node, area, "%s %s" % [String(path).get_file().get_basename(), rlabel])
+			scr.queue_free()
+			await frames(2)
+		NetworkManager.stop_discovery()
+
+		var pause := PauseMenu.new()
+		vp.add_child(pause)
+		await frames(2)
+		pause.open()
+		await frames(20)
+		check_all_buttons_inside(pause, area, "PauseMenu %s" % rlabel)
+		pause.queue_free()
+		var settings := SettingsModal.new()
+		vp.add_child(settings)
+		await frames(2)
+		settings.open()
+		await frames(20)
+		check_all_buttons_inside(settings, area, "SettingsModal %s" % rlabel)
+		settings.queue_free()
+		vp.queue_free()
+		await frames(3)
+
+	var fight_phase := int(((load(GameManager.SCENE_BATTLE.replace(".tscn", ".gd")) as GDScript)
+			.get_script_constant_map()["Phase"] as Dictionary)["FIGHT"])
+
+	# ---- fluxo completo VS CPU ---------------------------------------------------------------
+	GameManager.setup_vs_ai(GameManager.Difficulty.EASY)
+	GameManager.change_scene(GameManager.SCENE_CHARACTER_SELECT)
+	var cs = await wait_scene(GameManager.SCENE_CHARACTER_SELECT)
+	check(cs != null, "VS CPU: tela ESCOLHA SEU LUTADOR aberta")
+	if cs == null:
+		return
+	var area_root := tree.root.get_visible_rect().size
+	await click(cs._cards[1] as Control)
+	check(cs.selected_fighter() == &"fabio", "VS CPU: toque no card seleciona FÁBIO")
+	await click(cs._cards[0] as Control)
+	check(cs.selected_fighter() == &"fabricio", "VS CPU: toque no card seleciona FABRÍCIO")
+	check_primary_button(cs.confirm_button as Button, area_root, "VS CPU")
+	await click(cs.confirm_button as Control)
+	var sv = await wait_scene(GameManager.SCENE_STAGE_VOTE)
+	check(sv != null and GameManager.p1_fighter == &"fabricio" and GameManager.p2_fighter == &"fabio",
+			"VS CPU: CONFIRMAR LUTADOR registra Fabrício x Fábio (CPU) e abre a tela de cenário")
+	if sv == null:
+		return
+	check(String(sv.header_title.text) == "ESCOLHA O CENÁRIO", "VS CPU: título ESCOLHA O CENÁRIO")
+	check_primary_button(sv.confirm_button as Button, area_root, "VS CPU cenário")
+	await click(sv._cards[0] as Control)
+	await click(sv.confirm_button as Control)
+	check(sv.is_decided() and GameManager.stage_id == &"destroyed_forest" and (sv.confirm_button as Button).disabled,
+			"VS CPU: CONFIRMAR CENÁRIO define Floresta Destruída e bloqueia duplo toque")
+	var battle = await wait_scene(GameManager.SCENE_BATTLE)
+	check(battle != null, "VS CPU: BattleScene carregada")
+	if battle == null:
+		return
+	await verify_countdown(battle, fight_phase, "VS CPU", true)
+
+	# ---- fluxo LAN (host autoritativo; adversário simulado pelas mensagens de rede) -----------
+	var extra := (ContentRegistry.stages()[0] as StageData).duplicate() as StageData
+	extra.id = &"destroyed_forest_noite"
+	extra.display_name = "Floresta Destruída (Noite)"
+	ContentRegistry.stages().append(extra)
+	GameManager.setup_lan(true)
+	GameManager.match_seed = 4242
+	NetworkManager.is_host = true
+	NetworkManager.remote_name = "Rival"
+	GameManager.change_scene(GameManager.SCENE_CHARACTER_SELECT)
+	cs = await wait_scene(GameManager.SCENE_CHARACTER_SELECT)
+	check(cs != null, "LAN host: tela de seleção aberta")
+	if cs == null:
+		return
+	await click(cs._cards[0] as Control)
+	await click(cs.confirm_button as Control)
+	var cb := cs.confirm_button as Button
+	check(cb.disabled and cb.text == "AGUARDANDO ADVERSÁRIO..." and (cs.change_button as Button).visible,
+			"LAN host: após confirmar, botão vira AGUARDANDO ADVERSÁRIO... (desabilitado) e surge ALTERAR")
+	check_primary_button(cb, area_root, "LAN host aguardando", false)
+	await frames(30)
+	check(tree.current_scene == cs, "LAN host: não avança sem a confirmação do adversário")
+	NetworkManager.message_received.emit("pick", {"fighter": "fabio", "ready": true})
+	sv = await wait_scene(GameManager.SCENE_STAGE_VOTE)
+	check(sv != null and GameManager.p1_fighter == &"fabricio" and GameManager.p2_fighter == &"fabio",
+			"LAN host: com os dois confirmados, ambos avançam para a votação (Fabrício x Fábio)")
+	if sv == null:
+		return
+	check(String(sv.header_title.text) == "VOTE NO CENÁRIO", "LAN: título VOTE NO CENÁRIO")
+	check_primary_button(sv.confirm_button as Button, area_root, "LAN votação (2 cenários)")
+	await click(sv._cards[0] as Control)
+	await click(sv.confirm_button as Control)
+	var vb := sv.confirm_button as Button
+	check(vb.disabled and vb.text == "VOTO CONFIRMADO - AGUARDANDO ADVERSÁRIO..." and not sv.is_decided(),
+			"LAN host: voto confirmado aguarda o adversário")
+	check_primary_button(vb, area_root, "LAN voto aguardando", false)
+	await frames(60)
+	check(not sv.is_decided() and tree.current_scene == sv, "LAN host: a luta NÃO começa antes do voto do adversário")
+	var votes := {"host": "destroyed_forest", "client": "destroyed_forest_noite"}
+	var expected := StageVote.tally(votes, 4242, PackedStringArray(["destroyed_forest", "destroyed_forest_noite"]))
+	NetworkManager.message_received.emit("vote", {"voter": "client", "stage": "destroyed_forest_noite"})
+	await frames(2)
+	check(sv.is_decided() and sv.decided_tie and String(sv.decided_stage) == expected and String(GameManager.stage_id) == expected,
+			"LAN host: empate 1x1 resolvido pelo sorteio determinístico do host (%s)" % expected)
+	battle = await wait_scene(GameManager.SCENE_BATTLE)
+	check(battle != null and String((battle.stage_data as StageData).id) == expected, "LAN host: batalha na arena sorteada")
+	if battle != null:
+		await verify_countdown(battle, fight_phase, "LAN host", false)
+
+	# ---- lado do cliente LAN -----------------------------------------------------------------
+	GameManager.setup_lan(false)
+	NetworkManager.is_host = false
+	GameManager.change_scene(GameManager.SCENE_CHARACTER_SELECT)
+	cs = await wait_scene(GameManager.SCENE_CHARACTER_SELECT)
+	if cs != null:
+		await click(cs._cards[1] as Control)
+		await click(cs.confirm_button as Control)
+		check((cs.confirm_button as Button).disabled and (cs.confirm_button as Button).text == "AGUARDANDO ADVERSÁRIO...",
+				"LAN cliente: confirma e aguarda o host")
+		NetworkManager.message_received.emit("to_stage_vote", {"p1": "fabricio", "p2": "fabio"})
+		sv = await wait_scene(GameManager.SCENE_STAGE_VOTE)
+		check(sv != null, "LAN cliente: host sincroniza e abre a votação")
+		if sv != null:
+			await click(sv._cards[1] as Control)
+			await click(sv.confirm_button as Control)
+			check(not sv.is_decided() and (sv.confirm_button as Button).disabled, "LAN cliente: voto confirmado aguardando apuração")
+			NetworkManager.message_received.emit("stage_result", {"stage": "destroyed_forest_noite", "seed": 99,
+					"tie": true, "votes": {"host": "destroyed_forest", "client": "destroyed_forest_noite"}})
+			await frames(2)
+			check(sv.is_decided() and GameManager.stage_id == &"destroyed_forest_noite" and GameManager.match_seed == 99,
+					"LAN cliente: aplica o resultado e a semente enviados pelo host")
+			battle = await wait_scene(GameManager.SCENE_BATTLE)
+			check(battle != null, "LAN cliente: batalha sincronizada carregada")
+
+	# limpeza
+	ContentRegistry.stages().erase(extra)
+	NetworkManager.is_host = false
+	NetworkManager.remote_name = ""
+	GameManager.setup_vs_ai(GameManager.Difficulty.MEDIUM)
+	GameManager.change_scene(GameManager.SCENE_MAIN_MENU)
+	await wait_scene(GameManager.SCENE_MAIN_MENU)
+	tree.unload_current_scene()
+	await frames(3)
+	NetworkManager.stop_discovery()
+	AudioManager.stop_music(0.0)
+
+
+## Acompanha a intro e a contagem: 3, 2, 1, GO! em ordem, fase FIGHT e controles liberados.
+func verify_countdown(battle: Node, fight_phase: int, label: String, test_input: bool) -> void:
+	var heard: Array[String] = []
+	var on_announce := func(text: String) -> void: heard.append(text)
+	battle.connect(&"announced", on_announce)
+	var deadline := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < deadline and int(battle.get(&"phase")) != fight_phase:
+		await tree.process_frame
+	var idx3 := heard.find("3")
+	var ordered := idx3 >= 0 and heard.find("2") > idx3 and heard.find("1") > heard.find("2") \
+			and heard.find("GO!") > heard.find("1")
+	check(ordered, "%s: contagem %s" % [label, ", ".join(heard)])
+	var world := battle.get(&"world") as CombatWorld
+	check(int(battle.get(&"phase")) == fight_phase and world != null and world.fighters[0].controls_enabled
+			and world.fighters[1].controls_enabled, "%s: após o GO! a luta começa com os controles liberados" % label)
+	if test_input and world != null:
+		var attacked := false
+		Input.action_press(&"ea_punch")
+		for i in 12:
+			await tree.physics_frame
+			attacked = attacked or world.fighters[0].sm.current == FighterController.State.ATTACK
+		Input.action_release(&"ea_punch")
+		check(attacked, "%s: comando de soco do jogador é executado na luta" % label)
+	if battle.is_connected(&"announced", on_announce):
+		battle.disconnect(&"announced", on_announce)
