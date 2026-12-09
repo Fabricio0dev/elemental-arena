@@ -1,0 +1,162 @@
+{
+ "fire_weak": {
+  "path": "sprites/projectiles/fire_weak.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   64,
+   48
+  ]
+ },
+ "fire_weak_impact": {
+  "path": "sprites/vfx/fire_weak_impact.png",
+  "hframes": 7,
+  "vframes": 1,
+  "count": 7,
+  "size": [
+   112,
+   112
+  ]
+ },
+ "fire_strong": {
+  "path": "sprites/projectiles/fire_strong.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   224,
+   208
+  ]
+ },
+ "fire_strong_impact": {
+  "path": "sprites/vfx/fire_strong_impact.png",
+  "hframes": 4,
+  "vframes": 2,
+  "count": 8,
+  "size": [
+   224,
+   224
+  ]
+ },
+ "fire_meteor": {
+  "path": "sprites/projectiles/fire_meteor.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   256,
+   256
+  ]
+ },
+ "fire_meteor_explosion": {
+  "path": "sprites/vfx/fire_meteor_explosion.png",
+  "hframes": 4,
+  "vframes": 2,
+  "count": 8,
+  "size": [
+   320,
+   320
+  ]
+ },
+ "ice_weak": {
+  "path": "sprites/projectiles/ice_weak.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   64,
+   48
+  ]
+ },
+ "ice_weak_impact": {
+  "path": "sprites/vfx/ice_weak_impact.png",
+  "hframes": 7,
+  "vframes": 1,
+  "count": 7,
+  "size": [
+   112,
+   112
+  ]
+ },
+ "ice_strong": {
+  "path": "sprites/projectiles/ice_strong.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   224,
+   208
+  ]
+ },
+ "ice_strong_impact": {
+  "path": "sprites/vfx/ice_strong_impact.png",
+  "hframes": 4,
+  "vframes": 2,
+  "count": 8,
+  "size": [
+   224,
+   224
+  ]
+ },
+ "ice_meteor": {
+  "path": "sprites/projectiles/ice_meteor.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   256,
+   256
+  ]
+ },
+ "ice_meteor_explosion": {
+  "path": "sprites/vfx/ice_meteor_explosion.png",
+  "hframes": 4,
+  "vframes": 2,
+  "count": 8,
+  "size": [
+   320,
+   320
+  ]
+ },
+ "hit_spark": {
+  "path": "sprites/vfx/hit_spark.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   128,
+   128
+  ]
+ },
+ "block_spark": {
+  "path": "sprites/vfx/block_spark.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   128,
+   128
+  ]
+ },
+ "shockwave": {
+  "path": "sprites/vfx/shockwave.png",
+  "hframes": 3,
+  "vframes": 2,
+  "count": 6,
+  "size": [
+   384,
+   128
+  ]
+ },
+ "dust": {
+  "path": "sprites/vfx/dust.png",
+  "hframes": 6,
+  "vframes": 1,
+  "count": 6,
+  "size": [
+   128,
+   64
+  ]
+ }
+}
