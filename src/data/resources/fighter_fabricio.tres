@@ -1,0 +1,248 @@
+[gd_resource type="Resource" script_class="FighterData" load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://src/data/FighterData.gd" id="1_fd"]
+[ext_resource type="Script" path="res://src/data/AttackData.gd" id="2_ad"]
+[ext_resource type="Script" path="res://src/data/SheetAnimData.gd" id="3_sa"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/fighters/fabricio/fabricio_frames.tres" id="4_frames"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/portrait_fabricio.png" id="5_portrait"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/fullart_fabricio.png" id="6_full"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/emblem_fire.png" id="7_emblem"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/fire_shield.png" id="8_shield"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/particle.png" id="9_particle"]
+[ext_resource type="Texture2D" path="res://assets/sprites/projectiles/fire_weak.png" id="10_pw"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/fire_weak_impact.png" id="11_iw"]
+[ext_resource type="Texture2D" path="res://assets/sprites/projectiles/fire_strong.png" id="12_ps"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/fire_strong_impact.png" id="13_is"]
+[ext_resource type="Texture2D" path="res://assets/sprites/projectiles/fire_meteor.png" id="14_m"]
+[ext_resource type="Texture2D" path="res://assets/sprites/vfx/fire_meteor_explosion.png" id="15_me"]
+
+[sub_resource type="Resource" id="atk_punch"]
+script = ExtResource("2_ad")
+id = &"punch"
+display_name = "Soco Incandescente"
+kind = 0
+damage = 5
+energy_cost = 0.0
+startup_frames = 4
+active_frames = 3
+recovery_frames = 10
+hitstop = 0.045
+hitstun_frames = 20
+blockstun_frames = 12
+knockback = Vector2(150, 0)
+block_damage_ratio = 0.0
+energy_gain_on_hit = 5.0
+camera_trauma = 0.12
+hitbox = Rect2(62, -214, 72, 42)
+animation = &"punch"
+anim_hit_frame = 2
+cancel_into = PackedStringArray("kick", "weak_magic", "strong_magic", "special")
+sfx_start = &"whoosh"
+sfx_hit = &"punch"
+
+[sub_resource type="Resource" id="atk_kick"]
+script = ExtResource("2_ad")
+id = &"kick"
+display_name = "Chute Arco de Brasas"
+kind = 0
+damage = 5
+energy_cost = 0.0
+startup_frames = 6
+active_frames = 4
+recovery_frames = 14
+hitstop = 0.045
+hitstun_frames = 22
+blockstun_frames = 14
+knockback = Vector2(210, 0)
+block_damage_ratio = 0.0
+energy_gain_on_hit = 5.0
+camera_trauma = 0.15
+hitbox = Rect2(70, -178, 90, 48)
+animation = &"kick"
+anim_hit_frame = 2
+cancel_into = PackedStringArray("weak_magic", "strong_magic", "special")
+sfx_start = &"whoosh"
+sfx_hit = &"kick"
+
+[sub_resource type="Resource" id="atk_weak"]
+script = ExtResource("2_ad")
+id = &"weak_magic"
+display_name = "Bola de Fogo"
+kind = 1
+damage = 25
+energy_cost = 0.0
+startup_frames = 8
+active_frames = 1
+recovery_frames = 16
+cooldown = 0.85
+hitstop = 0.075
+hitstun_frames = 26
+blockstun_frames = 16
+knockback = Vector2(240, 0)
+block_damage_ratio = 0.0
+camera_trauma = 0.3
+projectile_speed = 640.0
+projectile_radius = 22.0
+projectile_heavy = false
+projectile_spawn = Vector2(96, -178)
+animation = &"weak_magic_cast"
+anim_hit_frame = 2
+sfx_start = &"fire_cast"
+sfx_hit = &"fire_explode"
+
+[sub_resource type="Resource" id="atk_strong"]
+script = ExtResource("2_ad")
+id = &"strong_magic"
+display_name = "Esfera de Fogo Gigante"
+kind = 1
+damage = 50
+energy_cost = 50.0
+startup_frames = 4
+active_frames = 1
+recovery_frames = 22
+charge_time = 0.42
+hitstop = 0.11
+hitstun_frames = 34
+blockstun_frames = 22
+knockback = Vector2(380, -300)
+block_damage_ratio = 0.2
+causes_knockdown = true
+camera_trauma = 0.6
+projectile_speed = 540.0
+projectile_radius = 56.0
+projectile_heavy = true
+projectile_spawn = Vector2(118, -170)
+animation = &"strong_magic_cast"
+anim_hit_frame = 1
+sfx_start = &"fire_cast"
+sfx_hit = &"fire_explode"
+
+[sub_resource type="Resource" id="atk_special"]
+script = ExtResource("2_ad")
+id = &"special"
+display_name = "Meteoro Flamejante"
+kind = 2
+damage = 75
+energy_cost = 100.0
+startup_frames = 48
+active_frames = 1
+recovery_frames = 36
+hitstop = 0.16
+hitstun_frames = 50
+blockstun_frames = 30
+knockback = Vector2(420, -520)
+block_damage_ratio = 0.2
+causes_knockdown = true
+camera_trauma = 1.0
+hitbox = Rect2(-190, -300, 380, 300)
+animation = &"special_startup"
+anim_hit_frame = 0
+sfx_start = &"super_flash"
+sfx_hit = &"meteor_fire_impact"
+
+[sub_resource type="Resource" id="anim_pw"]
+script = ExtResource("3_sa")
+texture = ExtResource("10_pw")
+hframes = 6
+vframes = 1
+frame_count = 6
+fps = 16.0
+loop = true
+scale = 1.0
+
+[sub_resource type="Resource" id="anim_iw"]
+script = ExtResource("3_sa")
+texture = ExtResource("11_iw")
+hframes = 7
+vframes = 1
+frame_count = 7
+fps = 20.0
+loop = false
+scale = 1.3
+
+[sub_resource type="Resource" id="anim_ps"]
+script = ExtResource("3_sa")
+texture = ExtResource("12_ps")
+hframes = 6
+vframes = 1
+frame_count = 6
+fps = 14.0
+loop = true
+scale = 1.0
+
+[sub_resource type="Resource" id="anim_is"]
+script = ExtResource("3_sa")
+texture = ExtResource("13_is")
+hframes = 4
+vframes = 2
+frame_count = 8
+fps = 18.0
+loop = false
+scale = 1.4
+
+[sub_resource type="Resource" id="anim_m"]
+script = ExtResource("3_sa")
+texture = ExtResource("14_m")
+hframes = 6
+vframes = 1
+frame_count = 6
+fps = 14.0
+loop = true
+scale = 2.2
+
+[sub_resource type="Resource" id="anim_me"]
+script = ExtResource("3_sa")
+texture = ExtResource("15_me")
+hframes = 4
+vframes = 2
+frame_count = 8
+fps = 12.0
+loop = false
+scale = 2.0
+
+[resource]
+script = ExtResource("1_fd")
+id = &"fabricio"
+display_name = "FABRÍCIO"
+element = &"fire"
+element_name = "Fogo"
+element_color = Color(1, 0.43, 0.09, 1)
+element_color_secondary = Color(1, 0.82, 0.3, 1)
+description = "Guerreiro elemental de postura agressiva e imponente. Armadura marcial carmesim com placas douradas e punhos envoltos em chamas vivas. Pressiona o adversário com golpes rápidos e explosões ígneas."
+power_list = PackedStringArray("Soco Incandescente (D) - 5 de dano", "Chute Arco de Brasas (A) - 5 de dano", "Bola de Fogo (B) - 25 de dano", "Esfera de Fogo Gigante (C) - 50 de dano / 50 energia", "ESPECIAL Meteoro Flamejante (C+B) - 75 de dano / 100 energia, vida <= 50")
+max_health = 100
+max_energy = 100.0
+walk_speed = 235.0
+back_speed = 190.0
+run_speed = 440.0
+jump_velocity = 980.0
+jump_forward_speed = 300.0
+gravity = 2600.0
+roll_speed = 450.0
+roll_duration = 0.42
+sprite_frames = ExtResource("4_frames")
+sprite_scale = 1.2
+sprite_origin = Vector2(112, 240)
+portrait = ExtResource("5_portrait")
+full_art = ExtResource("6_full")
+emblem = ExtResource("7_emblem")
+shield_texture = ExtResource("8_shield")
+particle_texture = ExtResource("9_particle")
+punch = SubResource("atk_punch")
+kick = SubResource("atk_kick")
+weak_magic = SubResource("atk_weak")
+strong_magic = SubResource("atk_strong")
+special = SubResource("atk_special")
+weak_projectile_anim = SubResource("anim_pw")
+weak_impact_anim = SubResource("anim_iw")
+strong_projectile_anim = SubResource("anim_ps")
+strong_impact_anim = SubResource("anim_is")
+meteor_anim = SubResource("anim_m")
+meteor_explosion_anim = SubResource("anim_me")
+sfx_cast_weak = &"fire_cast"
+sfx_impact_weak = &"fire_explode"
+sfx_cast_strong = &"fire_cast"
+sfx_impact_strong = &"fire_explode"
+sfx_charge = &"charge"
+sfx_special_summon = &"meteor_fire_summon"
+sfx_special_impact = &"meteor_fire_impact"
