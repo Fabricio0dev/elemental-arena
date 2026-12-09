@@ -47,7 +47,11 @@ static func parse(bytes: PackedByteArray) -> Dictionary:
 	if bytes.is_empty() or bytes.size() > 2048:
 		return {}
 	var text := bytes.get_string_from_utf8()
-	var parsed: Variant = JSON.parse_string(text)
+	# JSON.new().parse() não polui o log com erros quando chega lixo pela rede
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return {}
+	var parsed: Variant = json.data
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {}
 	var d: Dictionary = parsed

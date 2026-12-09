@@ -66,8 +66,11 @@ func apply_settings() -> void:
 func _layout() -> void:
 	var s := scale_factor
 	var vs := size
-	if vs.x <= 0.0:
-		return
+	if vs.x <= 0.0 or vs.y <= 0.0:
+		# antes do primeiro layout do Control: usa a área visível do viewport
+		vs = get_viewport_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
+	if vs.x <= 0.0 or vs.y <= 0.0:
+		vs = Vector2(1280.0, 720.0)
 	var ins := SafeArea.compute_insets(vs)
 	_stick_rest = Vector2(ins.x + 40.0 + STICK_RADIUS * s, vs.y - ins.w - 36.0 - STICK_RADIUS * s)
 	if _stick_touch == -1:
@@ -157,6 +160,8 @@ func _update_stick(pos: Vector2) -> void:
 
 ## Retorna a máscara de botões sob o ponto (a zona C+B tem prioridade).
 func hit_test(pos: Vector2) -> int:
+	if _btn_pos.size() < BIT_ORDER.size():
+		_layout()
 	var s := scale_factor
 	if pos.distance_to(_chord_pos) <= CHORD_RADIUS * s:
 		return InputUtils.BTN_B | InputUtils.BTN_C
@@ -229,6 +234,8 @@ func _process(delta: float) -> void:
 # Desenho
 # ---------------------------------------------------------------------------------------------
 func _draw() -> void:
+	if _btn_pos.size() < BIT_ORDER.size():
+		_layout()
 	var s := scale_factor
 	# joystick
 	var r := STICK_RADIUS * s

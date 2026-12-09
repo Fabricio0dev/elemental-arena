@@ -47,6 +47,8 @@ func run_all(p_tree: SceneTree) -> int:
 	for f in failures:
 		print("  FALHA: " + f)
 	print("==============================================")
+	ContentRegistry.clear_cache()
+	UIKit.clear_cache()
 	return failed
 
 

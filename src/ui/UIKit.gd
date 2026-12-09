@@ -13,6 +13,10 @@ const DANGER := Color(1.0, 0.28, 0.25)
 static var _bold_font: FontVariation
 
 
+static func clear_cache() -> void:
+	_bold_font = null
+
+
 static func bold_font() -> Font:
 	if _bold_font == null:
 		_bold_font = FontVariation.new()

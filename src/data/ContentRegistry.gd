@@ -16,6 +16,12 @@ static var _fighters: Array[FighterData] = []
 static var _stages: Array[StageData] = []
 
 
+## Libera os recursos em cache (usado ao encerrar a suíte de testes).
+static func clear_cache() -> void:
+	_fighters.clear()
+	_stages.clear()
+
+
 static func fighters() -> Array[FighterData]:
 	if _fighters.is_empty():
 		for p: String in FIGHTER_PATHS:

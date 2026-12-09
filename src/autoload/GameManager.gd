@@ -43,15 +43,9 @@ func _ready() -> void:
 	_fade_rect = ColorRect.new()
 	_fade_rect.color = Color(0.02, 0.01, 0.03, 0.0)
 	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# âncoras de tela cheia: o CanvasLayer acompanha o viewport sozinho
+	_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade_layer.add_child(_fade_rect)
-	get_tree().root.size_changed.connect(_on_root_resized)
-	_on_root_resized()
-
-
-func _on_root_resized() -> void:
-	if _fade_rect:
-		_fade_rect.size = get_viewport().get_visible_rect().size
 
 
 func is_lan() -> bool:

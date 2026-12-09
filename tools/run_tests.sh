@@ -19,7 +19,7 @@ STATUS=${PIPESTATUS[0]}
 
 if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script|Compile Error" "$LOG"; then
   echo "Erros de script detectados no log:"
-  grep -nE -A3 "SCRIPT ERROR|Parse Error|Failed to load script|Compile Error" "$LOG" | head -80
+  grep -nE -m 20 -A3 "SCRIPT ERROR|Parse Error|Failed to load script|Compile Error" "$LOG" || true
   exit 1
 fi
 if [ "$STATUS" -ne 0 ]; then
